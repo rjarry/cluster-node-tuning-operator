@@ -225,6 +225,27 @@ var _ = Describe("Kubelet Config", func() {
 		})
 	})
 
+	Context("with detached hugepages", func() {
+		It("should add detached hugepages to systemReserved", func() {
+			profile := testutils.NewPerformanceProfile("test")
+			profile.Spec.HugePages.Pages = append(profile.Spec.HugePages.Pages, performancev2.HugePage{
+				Count:    4,
+				Size:     performancev2.HugePageSize("1G"),
+				Node:     ptr.To(int32(0)),
+				Detached: ptr.To(true),
+			})
+			selectorKey, selectorValue := components.GetFirstKeyAndValue(profile.Spec.MachineConfigPoolSelector)
+			kc, err := New(profile, &components.KubeletConfigOptions{MachineConfigPoolSelector: map[string]string{selectorKey: selectorValue}})
+			Expect(err).ToNot(HaveOccurred())
+
+			y, err := yaml.Marshal(kc)
+			Expect(err).ToNot(HaveOccurred())
+
+			manifest := string(y)
+			Expect(manifest).To(ContainSubstring("hugepages-1Gi: 4Gi"))
+		})
+	})
+
 	Context("with mutually exclusive options", func() {
 		It("should return an error when both MixedCPUs and DRA resource management are enabled", func() {
 			profile := testutils.NewPerformanceProfile("test")

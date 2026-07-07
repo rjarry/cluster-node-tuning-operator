@@ -190,6 +190,11 @@ type HugePage struct {
 	// if not specified, pages will be allocated equally between NUMA nodes
 	// +optional
 	Node *int32 `json:"node,omitempty"`
+	// Detached marks these huge pages as not allocatable by kubelet.
+	// They are still allocated at boot but reserved for workloads managed
+	// outside of Kubernetes, such as system services or quadlets.
+	// +optional
+	Detached *bool `json:"detached,omitempty"`
 }
 
 // NUMA defines parameters related to topology awareness and affinity.

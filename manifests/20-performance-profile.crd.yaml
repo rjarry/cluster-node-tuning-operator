@@ -577,6 +577,12 @@ spec:
                             description: Count defines amount of huge pages, maps to the 'hugepages' kernel boot parameter.
                             type: integer
                             format: int32
+                          detached:
+                            description: |-
+                              Detached marks these huge pages as not allocatable by kubelet.
+                              They are still allocated at boot but reserved for workloads managed
+                              outside of Kubernetes, such as system services or quadlets.
+                            type: boolean
                           node:
                             description: |-
                               Node defines the NUMA node where hugepages will be allocated,

@@ -136,6 +136,11 @@ func (in *HugePage) DeepCopyInto(out *HugePage) {
 		*out = new(int32)
 		**out = **in
 	}
+	if in.Detached != nil {
+		in, out := &in.Detached, &out.Detached
+		*out = new(bool)
+		**out = **in
+	}
 	return
 }
 

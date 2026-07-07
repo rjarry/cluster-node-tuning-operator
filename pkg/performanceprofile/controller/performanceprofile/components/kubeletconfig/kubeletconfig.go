@@ -3,6 +3,7 @@ package kubeletconfig
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -11,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	kubeletconfigv1beta1 "k8s.io/kubelet/config/v1beta1"
 	"k8s.io/utils/cpuset"
+	"k8s.io/utils/ptr"
 
 	machineconfigv1 "github.com/openshift/api/machineconfiguration/v1"
 	performancev2 "github.com/openshift/cluster-node-tuning-operator/pkg/apis/performanceprofile/v2"
@@ -155,6 +157,8 @@ func setKubeletConfigForCPUAndMemoryManagers(profile *performancev2.PerformanceP
 		kubeletConfig.SystemReserved[string(corev1.ResourceMemory)] = defaultSystemReservedMemory
 	}
 
+	addDetachedHugepagesToSystemReserved(profile, kubeletConfig)
+
 	if profile.Spec.CPU != nil && profile.Spec.CPU.Reserved != nil {
 		reservedCPUs, err := cpuset.Parse(string(*profile.Spec.CPU.Reserved))
 		if err != nil {
@@ -231,6 +235,38 @@ func setKubeletConfigForCPUAndMemoryManagers(profile *performancev2.PerformanceP
 		}
 	}
 	return nil
+}
+
+// hugePageSizeToKubeFormat converts API hugepage sizes to Kubernetes binary
+// resource format: "2M" -> "2Mi", "1G" -> "1Gi", "64k" -> "64Ki".
+func hugePageSizeToKubeFormat(size performancev2.HugePageSize) string {
+	s := string(size)
+	if strings.HasSuffix(s, "k") {
+		return s[:len(s)-1] + "Ki"
+	}
+	return s + "i"
+}
+
+func addDetachedHugepagesToSystemReserved(profile *performancev2.PerformanceProfile, kubeletConfig *kubeletconfigv1beta1.KubeletConfiguration) {
+	if profile.Spec.HugePages == nil {
+		return
+	}
+	// Accumulate detached hugepage counts per size so kubelet subtracts
+	// them from allocatable resources.
+	totals := make(map[performancev2.HugePageSize]int64)
+	for _, page := range profile.Spec.HugePages.Pages {
+		if !ptr.Deref(page.Detached, false) {
+			continue
+		}
+		totals[page.Size] += int64(page.Count)
+	}
+	for size, count := range totals {
+		kubeSize := hugePageSizeToKubeFormat(size)
+		resourceName := string(corev1.ResourceHugePagesPrefix) + kubeSize
+		pageQty := resource.MustParse(kubeSize)
+		totalQty := resource.NewQuantity(pageQty.Value()*count, resource.BinarySI)
+		kubeletConfig.SystemReserved[resourceName] = totalQty.String()
+	}
 }
 
 func validateOptions(opts *components.KubeletConfigOptions) error {
