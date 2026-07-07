@@ -509,6 +509,12 @@ spec:
                         offloads the complexity of cpu load balancing to the application.
                         Defaults to "true"
                       type: boolean
+                    detached:
+                      description: |-
+                        Detached defines a set of CPUs that will be kernel-isolated (included in isolcpus)
+                        but not allocatable by kubelet. These CPUs are intended for workloads managed outside
+                        of Kubernetes, such as system services or quadlets that require dedicated CPUs.
+                      type: string
                     isolated:
                       description: |-
                         Isolated defines a set of CPUs that will be used to give to application threads the most execution time possible,

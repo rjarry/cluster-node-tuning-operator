@@ -302,6 +302,18 @@ var _ = Describe("Tuned", func() {
 			Expect(bootLoader.Key("cmdline_isolation").String()).To(Equal(cmdlineWithoutStaticIsolation))
 		})
 
+		It("should include detached CPUs in isolated_cores", func() {
+			detachedCPUs := performancev2.CPUSet("10-11")
+			profile.Spec.CPU.Detached = &detachedCPUs
+			tunedData := getTunedStructuredData(profile, components.ProfileNamePerformance)
+			variables, err := tunedData.GetSection("variables")
+			Expect(err).ToNot(HaveOccurred())
+			isolatedCores := variables.Key("isolated_cores").String()
+			parsed, err := cpuset.Parse(isolatedCores)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(parsed.List()).To(ContainElements(4, 5, 10, 11))
+		})
+
 		// This tests checking Additional arguments is an example of how additional kernel args could look like
 		// they have been selected randomly with no concrete purpose
 		It("should contain additional additional parameters", func() {

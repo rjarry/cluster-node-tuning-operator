@@ -5,6 +5,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	performancev2 "github.com/openshift/cluster-node-tuning-operator/pkg/apis/performanceprofile/v2"
 	kubeletconfigv1beta1 "k8s.io/kubelet/config/v1beta1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
@@ -205,6 +206,23 @@ var _ = Describe("Kubelet Config", func() {
 			Expect(manifest).To(ContainSubstring(`full-pcpus-only: "false"`))
 		})
 
+	})
+
+	Context("with detached CPUs", func() {
+		It("should include detached CPUs in reservedSystemCPUs", func() {
+			profile := testutils.NewPerformanceProfile("test")
+			detachedCPUs := performancev2.CPUSet("10-11")
+			profile.Spec.CPU.Detached = &detachedCPUs
+			selectorKey, selectorValue := components.GetFirstKeyAndValue(profile.Spec.MachineConfigPoolSelector)
+			kc, err := New(profile, &components.KubeletConfigOptions{MachineConfigPoolSelector: map[string]string{selectorKey: selectorValue}})
+			Expect(err).ToNot(HaveOccurred())
+
+			y, err := yaml.Marshal(kc)
+			Expect(err).ToNot(HaveOccurred())
+
+			manifest := string(y)
+			Expect(manifest).To(ContainSubstring("reservedSystemCPUs: 0-3,10-11"))
+		})
 	})
 
 	Context("with mutually exclusive options", func() {

@@ -63,12 +63,25 @@ func NewNodePerformance(profile *performancev2.PerformanceProfile) (*tunedv1.Tun
 	templateArgs[templatePerformanceProfileName] = profile.Name
 
 	if profile.Spec.CPU.Isolated != nil {
-		minifiedCpuSet, err := cpuset.Parse(string(*profile.Spec.CPU.Isolated))
+		isolatedSet, err := cpuset.Parse(string(*profile.Spec.CPU.Isolated))
 		if err != nil {
 			return nil, fmt.Errorf("cannot parse isolated cpuset: %v", err)
 		}
-		templateArgs[templateIsolatedCpus] = minifiedCpuSet.String()
-		templateArgs[templateIsolatedCpuList] = minifiedCpuSet.List()
+		templateArgs[templateIsolatedCpuList] = isolatedSet.List()
+
+		// Detached CPUs are kernel-isolated (in isolcpus) but not
+		// allocatable by kubelet. Include them in isolated_cores so
+		// that isolcpus, nohz, and rcu_nocbs cover them, and
+		// systemd.cpu_affinity (the inverse) excludes them.
+		kernelIsolatedSet := isolatedSet
+		if profile.Spec.CPU.Detached != nil {
+			detachedSet, err := cpuset.Parse(string(*profile.Spec.CPU.Detached))
+			if err != nil {
+				return nil, fmt.Errorf("cannot parse detached cpuset: %v", err)
+			}
+			kernelIsolatedSet = isolatedSet.Union(detachedSet)
+		}
+		templateArgs[templateIsolatedCpus] = kernelIsolatedSet.String()
 	}
 
 	if profile.Spec.CPU.Reserved != nil {

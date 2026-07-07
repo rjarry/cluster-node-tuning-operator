@@ -121,6 +121,11 @@ type CPU struct {
 	//   1. The union of reserved CPUs and isolated CPUs should include all online CPUs
 	//   2. The isolated CPUs field should be the complementary to reserved CPUs field
 	Isolated *CPUSet `json:"isolated"`
+	// Detached defines a set of CPUs that will be kernel-isolated (included in isolcpus)
+	// but not allocatable by kubelet. These CPUs are intended for workloads managed outside
+	// of Kubernetes, such as system services or quadlets that require dedicated CPUs.
+	// +optional
+	Detached *CPUSet `json:"detached,omitempty"`
 	// BalanceIsolated toggles whether or not the Isolated CPU set is eligible for load balancing work loads.
 	// When this option is set to "false", the Isolated CPU set will be static, meaning workloads have to
 	// explicitly assign each thread to a specific cpu in order to work across multiple CPUs.

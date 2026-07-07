@@ -169,6 +169,7 @@ func FuzzValidateCPUs(f *testing.F) {
 			"isolated": func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Isolated = &input },
 			"shared":   func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Shared = &input },
 			"offline":  func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Offlined = &input },
+			"detached": func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Detached = &input },
 		}
 
 		for fieldName, setField := range cpuFields {
@@ -296,6 +297,44 @@ var _ = Describe("PerformanceProfile", func() {
 			Expect(errors).NotTo(BeEmpty(), "should have validation error when isolated and shared CPUs have overlap")
 			Expect(errors[0].Error()).To(Or(ContainSubstring("isolated and shared cpus overlap"), ContainSubstring("shared and isolated cpus overlap")))
 		})
+		It("should reject cpus allocation with overlapping sets between detached and reserved", func() {
+			reservedCPUs := CPUSet("0-3")
+			isolatedCPUs := CPUSet("8-15")
+			detachedCPUs := CPUSet("2-5")
+			profile.Spec.CPU.Reserved = &reservedCPUs
+			profile.Spec.CPU.Isolated = &isolatedCPUs
+			profile.Spec.CPU.Offlined = nil
+			profile.Spec.CPU.Detached = &detachedCPUs
+			errors := profile.validateCPUs()
+			Expect(errors).NotTo(BeEmpty(), "should have validation error when detached and reserved CPUs have overlap")
+			Expect(errors[0].Error()).To(Or(ContainSubstring("detached and reserved cpus overlap"), ContainSubstring("reserved and detached cpus overlap")))
+		})
+
+		It("should reject cpus allocation with overlapping sets between detached and isolated", func() {
+			reservedCPUs := CPUSet("0-3")
+			isolatedCPUs := CPUSet("4-11")
+			detachedCPUs := CPUSet("10-13")
+			profile.Spec.CPU.Reserved = &reservedCPUs
+			profile.Spec.CPU.Isolated = &isolatedCPUs
+			profile.Spec.CPU.Offlined = nil
+			profile.Spec.CPU.Detached = &detachedCPUs
+			errors := profile.validateCPUs()
+			Expect(errors).NotTo(BeEmpty(), "should have validation error when detached and isolated CPUs have overlap")
+			Expect(errors[0].Error()).To(Or(ContainSubstring("detached and isolated cpus overlap"), ContainSubstring("isolated and detached cpus overlap")))
+		})
+
+		It("should allow cpus allocation with non-overlapping detached CPUs", func() {
+			reservedCPUs := CPUSet("0-3")
+			isolatedCPUs := CPUSet("8-15")
+			detachedCPUs := CPUSet("4-7")
+			profile.Spec.CPU.Reserved = &reservedCPUs
+			profile.Spec.CPU.Isolated = &isolatedCPUs
+			profile.Spec.CPU.Offlined = nil
+			profile.Spec.CPU.Detached = &detachedCPUs
+			errors := profile.validateCPUs()
+			Expect(errors).To(BeEmpty(), "should not have validation errors with non-overlapping detached CPUs")
+		})
+
 		DescribeTable("should reject invalid input that does not represent CPU sets",
 			func(fieldSetter func(*PerformanceProfile, CPUSet), cpusField string) {
 				garbageInput := CPUSet("garbage")
@@ -308,6 +347,7 @@ var _ = Describe("PerformanceProfile", func() {
 			Entry("isolated CPUs", func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Isolated = &input }, "isolated CPUs"),
 			Entry("shared CPUs", func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Shared = &input }, "shared CPUs"),
 			Entry("offline CPUs", func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Offlined = &input }, "offline CPUs"),
+			Entry("detached CPUs", func(p *PerformanceProfile, input CPUSet) { p.Spec.CPU.Detached = &input }, "detached CPUs"),
 		)
 	})
 

@@ -156,7 +156,18 @@ func setKubeletConfigForCPUAndMemoryManagers(profile *performancev2.PerformanceP
 	}
 
 	if profile.Spec.CPU != nil && profile.Spec.CPU.Reserved != nil {
-		kubeletConfig.ReservedSystemCPUs = string(*profile.Spec.CPU.Reserved)
+		reservedCPUs, err := cpuset.Parse(string(*profile.Spec.CPU.Reserved))
+		if err != nil {
+			return err
+		}
+		if profile.Spec.CPU.Detached != nil {
+			detachedCPUs, err := cpuset.Parse(string(*profile.Spec.CPU.Detached))
+			if err != nil {
+				return err
+			}
+			reservedCPUs = reservedCPUs.Union(detachedCPUs)
+		}
+		kubeletConfig.ReservedSystemCPUs = reservedCPUs.String()
 	}
 
 	if opts.MixedCPUsEnabled {
@@ -164,7 +175,7 @@ func setKubeletConfigForCPUAndMemoryManagers(profile *performancev2.PerformanceP
 		if err != nil {
 			return err
 		}
-		reservedCPUs, err := cpuset.Parse(string(*profile.Spec.CPU.Reserved))
+		reservedCPUs, err := cpuset.Parse(kubeletConfig.ReservedSystemCPUs)
 		if err != nil {
 			return err
 		}
@@ -221,6 +232,7 @@ func setKubeletConfigForCPUAndMemoryManagers(profile *performancev2.PerformanceP
 	}
 	return nil
 }
+
 func validateOptions(opts *components.KubeletConfigOptions) error {
 	if opts == nil {
 		return nil

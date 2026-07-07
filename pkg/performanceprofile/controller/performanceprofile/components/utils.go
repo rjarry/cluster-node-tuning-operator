@@ -110,12 +110,16 @@ func (c *CPULists) GetShared() cpuset.CPUSet {
 	return c.sets["shared"]
 }
 
+func (c *CPULists) GetDetached() cpuset.CPUSet {
+	return c.sets["detached"]
+}
+
 func (c *CPULists) GetSets() map[string]cpuset.CPUSet {
 	return c.sets
 }
 
 // NewCPULists parse text representations of reserved and isolated cpusets definition and returns a CPULists object
-func NewCPULists(reserved, isolated, offlined, shared string) (*CPULists, error) {
+func NewCPULists(reserved, isolated, offlined, shared, detached string) (*CPULists, error) {
 	reservedSet, err := cpuset.Parse(reserved)
 	if err != nil {
 		return nil, err
@@ -132,12 +136,17 @@ func NewCPULists(reserved, isolated, offlined, shared string) (*CPULists, error)
 	if err != nil {
 		return nil, err
 	}
+	detachedSet, err := cpuset.Parse(detached)
+	if err != nil {
+		return nil, err
+	}
 	return &CPULists{
 		sets: map[string]cpuset.CPUSet{
 			"reserved": reservedSet,
 			"isolated": isolatedSet,
 			"offlined": offlinedSet,
 			"shared":   sharedSet,
+			"detached": detachedSet,
 		},
 	}, nil
 }
